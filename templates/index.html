@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chatbot - Advanced Chat Interface</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="chatbot-wrapper">
+            <!-- Header -->
+            <div class="chat-header">
+                <div class="header-content">
+                    <div class="bot-avatar">🤖</div>
+                    <div class="header-info">
+                        <h1>AI Assistant</h1>
+                        <p class="status online">● Online</p>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <button class="icon-btn" id="settingsBtn" title="Settings">⚙️</button>
+                </div>
+            </div>
+
+            <!-- Chat Messages Area -->
+            <div class="chat-container">
+                <div id="chat" class="messages-area">
+                    <div class="welcome-message">
+                        <div class="welcome-emoji">👋</div>
+                        <h2>Welcome to AI Chat</h2>
+                        <p>Start a conversation by typing your message below</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Typing Indicator -->
+            <div id="typingIndicator" class="typing-indicator" style="display: none;">
+                <div class="typing-bubble">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+                <p>AI is thinking...</p>
+            </div>
+
+            <!-- Input Area -->
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <input 
+                        type="text" 
+                        id="msg" 
+                        class="message-input" 
+                        placeholder="Type your message here..." 
+                        autocomplete="off"
+                    />
+                    <button class="send-btn" id="sendBtn" onclick="send()" title="Send Message (Enter)">
+                        <span class="send-icon">➤</span>
+                    </button>
+                </div>
+                <div class="input-footer">
+                    <small>Press Enter or click Send to submit</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const messageInput = document.getElementById('msg');
+        const sendButton = document.getElementById('sendBtn');
+        const chatContainer = document.getElementById('chat');
+        const typingIndicator = document.getElementById('typingIndicator');
+
+        // Clear any existing history so new sessions start fresh
+        window.addEventListener('load', () => {
+            localStorage.removeItem('chatHistory');
+        });
+
+        // Send message on Enter key
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                send();
+            }
+        });
+
+        // Focus effect on input
+        messageInput.addEventListener('focus', () => {
+            document.querySelector('.input-wrapper').classList.add('focused');
+        });
+
+        messageInput.addEventListener('blur', () => {
+            document.querySelector('.input-wrapper').classList.remove('focused');
+        });
+
+        function send() {
+            const message = messageInput.value.trim();
+
+            if (!message) {
+                messageInput.focus();
+                return;
+            }
+
+            // Add user message to chat
+            addMessage('user', message);
+
+            // Clear input
+            messageInput.value = '';
+            messageInput.focus();
+
+            // Show typing indicator
+            showTypingIndicator();
+
+            // Send to backend
+            fetch('/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ message: message })
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideTypingIndicator();
+                addMessage('bot', data.reply);
+                // session-only chat, don't persist
+            })
+            .catch(error => {
+                hideTypingIndicator();
+                addMessage('bot', `Error: ${error.message}`);
+                console.error('Error:', error);
+            });
+        }
+
+        function addMessage(sender, text) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}-message`;
+
+            const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            if (sender === 'user') {
+                messageDiv.innerHTML = `
+                    <div class="message-content">
+                        <div class="message-bubble user-bubble">
+                            ${escapeHtml(text)}
+                        </div>
+                        <span class="timestamp">${timestamp}</span>
+                    </div>
+                    <div class="user-avatar">👤</div>
+                `;
+            } else {
+                messageDiv.innerHTML = `
+                    <div class="bot-avatar-small">🤖</div>
+                    <div class="message-content">
+                        <div class="message-bubble bot-bubble">
+                            ${escapeHtml(text)}
+                        </div>
+                        <span class="timestamp">${timestamp}</span>
+                    </div>
+                `;
+            }
+
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            // Remove welcome message if exists
+            const welcomeMsg = chatContainer.querySelector('.welcome-message');
+            if (welcomeMsg) {
+                welcomeMsg.remove();
+            }
+        }
+
+        function showTypingIndicator() {
+            typingIndicator.style.display = 'flex';
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function hideTypingIndicator() {
+            typingIndicator.style.display = 'none';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+
+        // Settings button
+        document.getElementById('settingsBtn').addEventListener('click', () => {
+            if (confirm('Start a new chat session?')) {
+                chatContainer.innerHTML = `
+                    <div class="welcome-message">
+                        <div class="welcome-emoji">👋</div>
+                        <h2>Welcome to AI Chat</h2>
+                        <p>Start a conversation by typing your message below</p>
+                    </div>
+                `;
+            }
+        });
+    </script>
+</body>
+</html>
